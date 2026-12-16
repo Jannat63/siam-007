@@ -1,0 +1,24 @@
+{
+  "name": "siamsamin-portfolio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Siam Samin portfolio: Next.js frontend, Express + Prisma API",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev:api": "npm run dev -w @siam/api",
+    "dev:web": "npm run dev -w @siam/web",
+    "build:shared": "npm run build -w @siam/shared",
+    "build": "npm run build:shared && npm run build -w @siam/api && npm run build -w @siam/web",
+    "typecheck": "npm run build:shared && npm run typecheck -w @siam/api && npm run typecheck -w @siam/web",
+    "test": "npm run build:shared && npm run test -w @siam/api",
+    "db:deploy": "npm run db:deploy -w @siam/api",
+    "db:migrate": "npm run db:migrate -w @siam/api",
+    "db:seed": "npm run db:seed -w @siam/api"
+  }
+}

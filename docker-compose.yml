@@ -1,0 +1,16 @@
+# Local development database. Run the API and web with `npm run dev:api` and `npm run dev:web`.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: siam
+      POSTGRES_PASSWORD: siam
+      POSTGRES_DB: siamsamin
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

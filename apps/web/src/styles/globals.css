@@ -1,0 +1,212 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #eef1ec;
+  --color-paper-2: #e3e8e2;
+  --color-ink: #0d1f22;
+  --color-deep: #11363a;
+  --color-mark: #f6e05e;
+  --color-link: #1b4fd8;
+  --color-rule: #c3cdc6;
+  --color-muted: #4d6066;
+  --color-good: #14803c;
+
+  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.65;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-sans);
+    text-wrap: balance;
+  }
+  h1 {
+    font-size: clamp(2.5rem, 6.2vw, 4.9rem);
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+    font-weight: 700;
+  }
+  h2 {
+    font-size: clamp(1.85rem, 3.6vw, 2.75rem);
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    font-weight: 650;
+  }
+  h3 {
+    font-size: 1.25rem;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    font-weight: 650;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+  .on-dark :focus-visible {
+    outline-color: var(--color-mark);
+  }
+  ::selection {
+    background: var(--color-mark);
+    color: var(--color-ink);
+  }
+}
+
+@layer components {
+  .wrap {
+    width: 100%;
+    max-width: 76rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 768px) {
+    .wrap {
+      padding-inline: 2rem;
+    }
+  }
+
+  /* The highlighter. It marks "the answer" and nothing else. */
+  .mark-hl,
+  .mark-static {
+    background-image: linear-gradient(var(--color-mark), var(--color-mark));
+    background-repeat: no-repeat;
+    background-position: 0 90%;
+    background-size: 0% 0.62em;
+    transition: background-size 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+    padding-inline: 0.08em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    color: var(--color-ink);
+  }
+  .mark-hl[data-on="true"],
+  .mark-static {
+    background-size: 100% 0.62em;
+  }
+
+  .caret {
+    display: inline-block;
+    width: 2px;
+    height: 1.1em;
+    margin-left: 2px;
+    vertical-align: text-bottom;
+    background: var(--color-ink);
+    animation: blink 1s steps(2, start) infinite;
+  }
+  @keyframes blink {
+    to {
+      visibility: hidden;
+    }
+  }
+
+  .dot-pulse span {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 4px;
+    border-radius: 9999px;
+    background: var(--color-muted);
+    animation: pulse 1s ease-in-out infinite;
+  }
+  .dot-pulse span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .dot-pulse span:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+  @keyframes pulse {
+    0%,
+    100% {
+      opacity: 0.25;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  /* Long-form text (articles, legal pages) */
+  .prose-article {
+    font-family: var(--font-serif);
+    font-size: 1.1875rem;
+    line-height: 1.75;
+    max-width: 42rem;
+  }
+  .prose-article h2 {
+    font-family: var(--font-sans);
+    margin-top: 2.5rem;
+    margin-bottom: 0.75rem;
+    font-size: 1.75rem;
+  }
+  .prose-article h3 {
+    font-family: var(--font-sans);
+    margin-top: 2rem;
+    margin-bottom: 0.5rem;
+  }
+  .prose-article p,
+  .prose-article ul,
+  .prose-article ol {
+    margin-top: 1rem;
+  }
+  .prose-article ul {
+    list-style: disc;
+    padding-left: 1.4rem;
+  }
+  .prose-article ol {
+    list-style: decimal;
+    padding-left: 1.4rem;
+  }
+  .prose-article li {
+    margin-top: 0.4rem;
+  }
+  .prose-article a {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .prose-article blockquote {
+    margin-top: 1.25rem;
+    padding-left: 1rem;
+    border-left: 3px solid var(--color-mark);
+    color: var(--color-muted);
+  }
+  .prose-article img {
+    margin-top: 1.5rem;
+    border-radius: 0.5rem;
+  }
+  .prose-article code {
+    font-size: 0.9em;
+    background: var(--color-paper-2);
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

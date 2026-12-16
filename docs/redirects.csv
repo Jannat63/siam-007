@@ -1,0 +1,16 @@
+old_path,new_path,status,note
+/why-your-website-is-not-ranking-on-google-a-complete-seo-diagnosis-framework/,/blog/why-your-website-is-not-ranking-on-google-a-complete-seo-diagnosis-framework/,301,Existing article moves under /blog. Create the post with this exact slug in /admin/posts
+/Privacy-Policy,/privacy-policy/,301,Lowercase URL
+/Cookie-Policy,/cookie-policy/,301,Lowercase URL
+/about/,/about/,200,Unchanged
+/services/,/services/,200,Unchanged
+/search-engine-optimization-seo/,/search-engine-optimization-seo/,200,Unchanged
+/services/on-page-seo/,/services/on-page-seo/,200,Unchanged
+/services/technical-seo/,/services/technical-seo/,200,Unchanged
+/services/local-seo/,/services/local-seo/,200,Unchanged
+/services/social-media-marketing/,/services/social-media-marketing/,200,Unchanged
+/answer-engine-optimization-aeo/,/answer-engine-optimization-aeo/,200,Unchanged
+/generative-engine-optimization-geo/,/generative-engine-optimization-geo/,200,Unchanged
+/case-study/,/case-study/,200,Unchanged
+/contact/,/contact/,200,Unchanged
+/terms/,/terms/,200,Unchanged
