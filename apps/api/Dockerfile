@@ -27,7 +27,10 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
-RUN npm ci --omit=dev -w @siam/api -w @siam/shared \
+# npm may place a package inside a workspace's own node_modules instead of the root one, so those
+# folders are created up front (they can be empty) and copied into the final image as well.
+RUN mkdir -p apps/api/node_modules packages/shared/node_modules \
+ && npm ci --omit=dev -w @siam/api -w @siam/shared \
  # npm still installs the Prisma command-line tools here (an optional peer of @prisma/client).
  # The running API does not use them (engine-free client), so leave them out of the image.
  && rm -rf node_modules/prisma node_modules/.bin/prisma node_modules/effect node_modules/deepmerge-ts \
@@ -44,6 +47,8 @@ CMD ["sh", "-c", "npx prisma migrate deploy && npx tsx prisma/seed.ts"]
 FROM base AS api
 ENV NODE_ENV=production
 COPY --from=prod-deps /repo/node_modules node_modules
+COPY --from=prod-deps /repo/apps/api/node_modules apps/api/node_modules
+COPY --from=prod-deps /repo/packages/shared/node_modules packages/shared/node_modules
 # The generated Prisma client lives in node_modules/.prisma
 COPY --from=build /repo/node_modules/.prisma node_modules/.prisma
 COPY --from=build /repo/packages/shared/package.json packages/shared/package.json
