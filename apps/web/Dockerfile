@@ -2,7 +2,7 @@
 # Build from the repository root:  docker build -f apps/web/Dockerfile .
 # NEXT_PUBLIC_* values are baked into the pages at build time, so pass them as build arguments.
 
-FROM node:22-alpine AS base
+FROM node:25-alpine AS base
 WORKDIR /repo
 
 FROM base AS deps
