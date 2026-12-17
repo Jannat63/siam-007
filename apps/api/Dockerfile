@@ -2,7 +2,7 @@
 # Build from the repository root:  docker build -f apps/api/Dockerfile --target api .
 # Targets: "api" (the running service) and "migrate" (one-off job: database migrations + seed).
 
-FROM node:22-alpine AS base
+FROM node:25-alpine AS base
 # Prisma's migration engine needs OpenSSL on Alpine
 RUN apk add --no-cache openssl
 WORKDIR /repo
