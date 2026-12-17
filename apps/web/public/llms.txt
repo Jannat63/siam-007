@@ -1,0 +1,21 @@
+# Siam Samin
+
+> Siam Samin is an SEO, Answer Engine Optimization (AEO) and Generative Engine Optimization (GEO) consultant based in Bangladesh. He helps businesses get found on Google and cited in AI answers from tools such as ChatGPT, Gemini and Perplexity, and turns that visibility into traffic, leads and sales. He works with local and international clients.
+
+## Services
+- [SEO strategy and consulting](https://siamsamin.com/search-engine-optimization-seo/): competitor research, keyword mapping and a prioritised roadmap
+- [On-page SEO](https://siamsamin.com/services/on-page-seo/): titles, content structure, internal links and schema
+- [Technical SEO and audits](https://siamsamin.com/services/technical-seo/): crawling, indexing, site architecture and Core Web Vitals
+- [Local SEO and Google Maps](https://siamsamin.com/services/local-seo/): Google Business Profile, Maps ranking and reviews
+- [Answer Engine Optimization (AEO)](https://siamsamin.com/answer-engine-optimization-aeo/): featured snippets, People Also Ask and direct answers
+- [Generative Engine Optimization (GEO)](https://siamsamin.com/generative-engine-optimization-geo/): entity clarity and citable content for AI search
+- [Meta ads and social media marketing](https://siamsamin.com/services/social-media-marketing/)
+
+## Proof and writing
+- [Case studies](https://siamsamin.com/case-study/)
+- [Blog](https://siamsamin.com/blog/)
+
+## About and contact
+- [About Siam Samin](https://siamsamin.com/about/)
+- [Contact](https://siamsamin.com/contact/)
+- [Free SEO audit](https://siamsamin.com/free-seo-audit/)

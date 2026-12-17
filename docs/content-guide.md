@@ -35,3 +35,16 @@ Avoid "best SEO expert", "guaranteed", "game-changing" and similar claims.
 Service copy lives in `packages/shared/src/content.ts` on purpose: these are the highest-value SEO
 pages, so changes go through a pull request. Case studies, blog posts, testimonials and FAQs are
 edited in /admin.
+
+## Legal pages
+
+`/privacy-policy/`, `/cookie-policy/` and `/terms/` are plain-language templates written for this site.
+They have no governing-law or jurisdiction clause and have not been reviewed by a lawyer. Have them
+checked before launch, especially if the site starts collecting more than contact details.
+
+## Known gaps
+
+- No cookie-consent banner yet. Add one before setting `NEXT_PUBLIC_GA_ID`.
+- The first migration was written by hand. Run `npm run db:migrate` on a normal machine and confirm Prisma reports no drift.
+- Services are edited in code, not in /admin.
+- The portrait is a monogram until `apps/web/public/images/siam-samin.jpg` exists.

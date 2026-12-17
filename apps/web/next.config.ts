@@ -25,8 +25,8 @@ const config: NextConfig = {
         destination: "/blog/why-your-website-is-not-ranking-on-google-a-complete-seo-diagnosis-framework/",
         permanent: true,
       },
-      { source: "/Privacy-Policy", destination: "/privacy-policy/", permanent: true },
-      { source: "/Cookie-Policy", destination: "/cookie-policy/", permanent: true },
+      // Capitalised legacy URLs (/Privacy-Policy, /Cookie-Policy) are handled in src/middleware.ts.
+      // Redirect sources here match case-insensitively, so they would loop onto the lowercase pages.
     ];
   },
 

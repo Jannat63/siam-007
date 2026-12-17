@@ -86,6 +86,15 @@ export function siteGraph(s: SiteSettings) {
   };
 }
 
+export function profilePageSchema(url: string) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    url,
+    mainEntity: { "@id": personId },
+  };
+}
+
 export function breadcrumbSchema(items: { name: string; path: string }[]) {
   return {
     "@context": "https://schema.org",
