@@ -1,0 +1,40 @@
+# Caddy gets and renews HTTPS certificates automatically.
+# Before the first deploy, point the DNS A/AAAA records of SITE_DOMAIN and www.SITE_DOMAIN at this server.
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+
+	# One ID per request, passed on so a request can be followed through the logs of every service
+	request_header X-Request-Id {http.request.uuid}
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		-Server
+	}
+
+	# Only the API container may call this; it must never be reachable from the internet
+	@internal path /revalidate /revalidate/*
+	respond @internal 404
+
+	# API requests go straight to the API, so rate limits see the real visitor IP
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+
+	# Uploaded images are served from the shared volume
+	handle /uploads/* {
+		root * /srv
+		header Cache-Control "public, max-age=2592000, immutable"
+		header X-Content-Type-Options "nosniff"
+		header Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'none'"
+		file_server
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}

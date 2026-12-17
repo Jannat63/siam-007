@@ -26,7 +26,8 @@ export default async function CookiePage() {
         {
           heading: "Analytics cookies",
           body: [
-            "If analytics is enabled, Google Analytics sets cookies that tell me how many people visit, which pages they read and how they found the site. This data is aggregated and is not used to identify you personally.",
+            "When analytics is turned on for the site, you are asked first. Google Analytics is not loaded and sets no cookies unless you choose Accept analytics. If you accept, its cookies (named _ga and _ga_ followed by an ID) tell me how many people visit, which pages they read and how they found the site. They last up to two years. This data is aggregated and is not used to identify you personally.",
+            "You can change your mind at any time with the Cookie settings link in the footer. Declining removes the analytics cookies from your browser.",
           ],
         },
         {

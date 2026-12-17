@@ -5,12 +5,14 @@ import {
   caseStudyInput,
   faqInput,
   leadStatusInput,
+  passwordChangeInput,
   postInput,
   siteSettingKeys,
+  siteSettingSchemas,
   testimonialInput,
 } from "@siam/shared";
 import { prisma } from "../../lib/prisma";
-import { crudRouter } from "../../lib/crud";
+import { crudRouter, parseId } from "../../lib/crud";
 import {
   clearAuthCookie,
   originCheck,
@@ -18,18 +20,20 @@ import {
   setAuthCookie,
   signAdminToken,
 } from "../../middleware/auth";
-import { loginLimiter } from "../../middleware/rateLimit";
+import { accountLimiter, loginLimiter } from "../../middleware/rateLimit";
 import { validate } from "../../middleware/validate";
-import { imageUpload } from "../../services/upload";
+import { imageUpload, verifyUploadedImage } from "../../services/upload";
+import { requestSiteRefresh } from "../../services/revalidate";
 
 export const adminRouter = Router();
 
 adminRouter.use(originCheck);
 
 // A real hash so unknown emails take as long to reject as wrong passwords
-const DUMMY_HASH = "$2a$12$CwTycUXWue0Thq9StjUM0uJ8.1mRZ6Q9bq6b5b3m3b8mV8W6o9G6e";
+const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 12);
+const BCRYPT_COST = 12;
 
-adminRouter.post("/login", loginLimiter, validate(adminLoginInput), async (req, res, next) => {
+adminRouter.post("/login", loginLimiter, accountLimiter, validate(adminLoginInput), async (req, res, next) => {
   try {
     const { email, password } = req.body as { email: string; password: string };
     const user = await prisma.adminUser.findUnique({ where: { email } });
@@ -55,6 +59,25 @@ adminRouter.use(requireAdmin);
 
 adminRouter.get("/me", (req, res) => {
   res.json({ email: req.admin?.email });
+});
+
+adminRouter.post("/password", loginLimiter, validate(passwordChangeInput), async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body as { currentPassword: string; newPassword: string };
+    const user = await prisma.adminUser.findUnique({ where: { id: req.admin!.id } });
+    if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      res.status(400).json({ error: "Your current password is incorrect", fields: { currentPassword: ["Incorrect password"] } });
+      return;
+    }
+    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_COST);
+    const updated = await prisma.adminUser.update({ where: { id: user.id }, data: { passwordHash } });
+    // Sessions on other devices stop working; this one continues with a fresh cookie
+    setAuthCookie(res, signAdminToken(updated));
+    req.log.info({ adminId: user.id }, "Admin password changed");
+    res.json({ ok: true });
+  } catch (e) {
+    next(e);
+  }
 });
 
 adminRouter.get("/stats", async (_req, res, next) => {
@@ -91,9 +114,11 @@ adminRouter.get("/leads", async (req, res, next) => {
 
 adminRouter.patch("/leads/:id", validate(leadStatusInput), async (req, res, next) => {
   try {
+    const id = parseId(req, res);
+    if (id === null) return;
     res.json(
       await prisma.lead.update({
-        where: { id: Number(req.params.id) },
+        where: { id },
         data: { status: req.body.status },
       }),
     );
@@ -104,7 +129,9 @@ adminRouter.patch("/leads/:id", validate(leadStatusInput), async (req, res, next
 
 adminRouter.delete("/leads/:id", async (req, res, next) => {
   try {
-    await prisma.lead.delete({ where: { id: Number(req.params.id) } });
+    const id = parseId(req, res);
+    if (id === null) return;
+    await prisma.lead.delete({ where: { id } });
     res.status(204).end();
   } catch (e) {
     next(e);
@@ -177,11 +204,18 @@ adminRouter.put("/settings/:key", async (req, res, next) => {
       res.status(400).json({ error: "Missing value" });
       return;
     }
+    // Each setting has its own rules (email format, https links, digits-only WhatsApp number...)
+    const parsed = siteSettingSchemas[key as keyof typeof siteSettingSchemas].safeParse(req.body.value);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid value" });
+      return;
+    }
     const row = await prisma.setting.upsert({
       where: { key },
-      update: { value: req.body.value },
-      create: { key, value: req.body.value },
+      update: { value: parsed.data as never },
+      create: { key, value: parsed.data as never },
     });
+    requestSiteRefresh();
     res.json(row);
   } catch (e) {
     next(e);
@@ -189,7 +223,7 @@ adminRouter.put("/settings/:key", async (req, res, next) => {
 });
 
 // Image upload
-adminRouter.post("/upload", imageUpload.single("file"), (req, res) => {
+adminRouter.post("/upload", imageUpload.single("file"), verifyUploadedImage, (req, res) => {
   if (!req.file) {
     res.status(400).json({ error: "No file received" });
     return;

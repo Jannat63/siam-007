@@ -19,6 +19,16 @@
     "test": "npm run build:shared && npm run test -w @siam/api",
     "db:deploy": "npm run db:deploy -w @siam/api",
     "db:migrate": "npm run db:migrate -w @siam/api",
-    "db:seed": "npm run db:seed -w @siam/api"
+    "db:seed": "npm run db:seed -w @siam/api",
+    "test:e2e": "playwright test",
+    "start:api": "npm run start -w @siam/api",
+    "start:web": "npm run start -w @siam/web"
+  },
+  "overrides": {
+    "postcss": "^8.5.35"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0"
   }
 }

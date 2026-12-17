@@ -1,4 +1,14 @@
 import { z } from "zod";
+import type { SiteSettings } from "./types";
+
+/** Text that must stay on one line (names, titles, email subjects). */
+const singleLine = (min: number, max: number, minMessage?: string) =>
+  z
+    .string()
+    .trim()
+    .min(min, minMessage)
+    .max(max)
+    .regex(/^[^\r\n]*$/, "Use a single line");
 
 const slug = z
   .string()
@@ -18,7 +28,7 @@ const optionalText = (max: number) =>
 export const leadSources = ["contact", "audit", "whatsapp"] as const;
 
 export const leadInput = z.object({
-  name: z.string().trim().min(2, "Enter your name").max(100),
+  name: singleLine(2, 100, "Enter your name"),
   email: z.string().trim().email("Enter a valid email address").max(200),
   phone: optionalText(40),
   website: optionalText(300),
@@ -34,9 +44,20 @@ export const leadStatuses = ["NEW", "CONTACTED", "WON", "LOST"] as const;
 export const leadStatusInput = z.object({ status: z.enum(leadStatuses) });
 
 export const adminLoginInput = z.object({
-  email: z.string().trim().email(),
+  email: z.string().trim().toLowerCase().email().max(200),
   password: z.string().min(1).max(200),
 });
+
+// bcrypt only uses the first 72 bytes, so longer passwords would be silently truncated
+export const passwordChangeInput = z
+  .object({
+    currentPassword: z.string().min(1).max(200),
+    newPassword: z.string().min(12, "Use at least 12 characters").max(72, "Use 72 characters or fewer"),
+  })
+  .refine((v) => v.currentPassword !== v.newPassword, {
+    message: "The new password must be different",
+    path: ["newPassword"],
+  });
 
 export const resultItemInput = z.object({
   label: z.string().trim().min(1).max(120),
@@ -94,3 +115,41 @@ export const faqInput = z.object({
 export type FaqInput = z.infer<typeof faqInput>;
 
 export const settingValueInput = z.object({ value: z.unknown() });
+
+const httpsUrl = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((v) => {
+    try {
+      return new URL(v).protocol === "https:";
+    } catch {
+      return false;
+    }
+  }, "Enter a full address starting with https://");
+
+/** What each site setting may contain. Anything else is rejected before it can reach the website. */
+export const siteSettingSchemas = {
+  name: singleLine(2, 80),
+  url: httpsUrl,
+  jobTitle: singleLine(2, 120),
+  tagline: singleLine(10, 300),
+  email: z.string().trim().toLowerCase().email().max(200),
+  phone: singleLine(5, 40),
+  whatsapp: z.string().trim().regex(/^\d{8,15}$/, "Digits only, with country code and no + sign"),
+  city: singleLine(2, 80),
+  country: singleLine(2, 80),
+  bookingUrl: httpsUrl,
+  linkedin: z.union([z.literal(""), httpsUrl]),
+  facebook: z.union([z.literal(""), httpsUrl]),
+  yearsExperience: singleLine(1, 10),
+  heroStats: z
+    .array(
+      z.object({
+        value: singleLine(1, 20),
+        label: singleLine(2, 80),
+        note: z.string().trim().max(160).optional(),
+      }),
+    )
+    .max(6),
+} satisfies Record<keyof SiteSettings, z.ZodType>;

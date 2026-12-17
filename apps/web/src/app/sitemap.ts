@@ -5,7 +5,6 @@ import { getCaseStudies, getPosts } from "@/lib/site";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [caseStudies, posts] = await Promise.all([getCaseStudies(), getPosts()]);
-  const now = new Date();
 
   const staticPaths = [
     { path: "/", priority: 1 },
@@ -22,11 +21,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   return [
-    ...staticPaths.map((p) => ({ url: abs(p.path), lastModified: now, priority: p.priority })),
-    ...caseStudies.map((c) => ({ url: abs(`/case-study/${c.slug}/`), lastModified: now, priority: 0.7 })),
+    // No lastModified for pages whose content only changes with a deploy: a made-up date teaches Google to ignore the field
+    ...staticPaths.map((p) => ({ url: abs(p.path), priority: p.priority })),
+    ...caseStudies.map((c) => ({ url: abs(`/case-study/${c.slug}/`), priority: 0.7 })),
     ...posts.map((p) => ({
       url: abs(`/blog/${p.slug}/`),
-      lastModified: p.updatedAt ? new Date(p.updatedAt) : now,
+      ...(p.updatedAt ? { lastModified: new Date(p.updatedAt) } : {}),
       priority: 0.6,
     })),
   ];

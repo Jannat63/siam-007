@@ -12,6 +12,7 @@ const items = [
   { href: "/admin/testimonials/", label: "Testimonials" },
   { href: "/admin/faqs/", label: "FAQs" },
   { href: "/admin/settings/", label: "Site settings" },
+  { href: "/admin/account/", label: "Account" },
 ];
 
 export function AdminNav({ email }: { email: string }) {

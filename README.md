@@ -6,27 +6,29 @@ It replaces the current WordPress site.
 | Part | Stack |
 |---|---|
 | `apps/web` | Next.js 15 (App Router, React 19), TypeScript, Tailwind CSS v4 |
-| `apps/api` | Node, Express, TypeScript, Prisma 6 (PostgreSQL), zod, JWT cookie auth |
+| `apps/api` | Node 22, Express, TypeScript, Prisma 6 (PostgreSQL), zod, JWT cookie auth, pino logs |
 | `packages/shared` | Types, zod schemas and the site content shared by both apps |
-
-The site works without the API. If the API is unreachable, pages fall back to the content in
-`packages/shared/src/content.ts`, so `next build` needs no database.
+| `deploy/`, `docker-compose.prod.yml` | Docker, Caddy (automatic HTTPS), deploy and backup scripts |
+| `e2e/` | Playwright browser tests |
 
 ## What is in it
 
 - Home page with an animated search-to-AI-answer demo, services, case studies, process, tools and FAQ
 - Seven service pages that keep the existing WordPress URLs (for example `/search-engine-optimization-seo/`)
-- Case studies, blog (markdown), about, contact, free SEO audit, privacy, cookie and terms pages
+- Case studies, blog (markdown, with an RSS feed), about, contact, free SEO audit, privacy, cookie and terms pages
 - Contact and audit forms that save leads and email Siam (with an auto-reply to the sender)
-- Admin panel at `/admin`: dashboard, leads (status workflow), case studies, blog posts, testimonials, FAQs, site settings, image upload
-- SEO, AEO and GEO built in: JSON-LD (Person, ProfessionalService, WebSite, Service, FAQPage, Article, BreadcrumbList, ProfilePage), canonical URLs, `sitemap.xml`, `robots.txt`, `llms.txt`, Open Graph image
+- Cookie banner that loads Google Analytics only after a visitor accepts (and appears only when an analytics ID is set)
+- Admin panel at `/admin`: dashboard, leads (status workflow), case studies, articles, testimonials, FAQs,
+  site settings, image upload, password change
+- SEO, AEO and GEO built in: JSON-LD (Person, ProfessionalService, WebSite, Service, FAQPage, Article,
+  BreadcrumbList, ProfilePage), canonical URLs, `sitemap.xml`, `robots.txt`, `llms.txt`, `security.txt`, Open Graph image
 
-## Quick start
+## Quick start (development)
 
 Requires Node 22 and Docker (or any PostgreSQL 16).
 
 ```bash
-cp .env.example .env            # then edit JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
+cp .env.example .env            # then edit JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD (12 to 72 characters)
 docker compose up -d            # PostgreSQL on :5432
 npm install
 npm run build:shared
@@ -37,26 +39,33 @@ npm run dev:web                 # http://localhost:3000  (second terminal)
 ```
 
 Sign in at <http://localhost:3000/admin/login> with `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env`.
-Re-running the seed after changing `ADMIN_PASSWORD` resets that admin's password. It does not overwrite
-case studies, FAQs or settings that already exist.
+The seed is safe to run again: it never overwrites a password changed in the admin, and it only fills
+empty tables, so something deleted in the admin does not come back. To force a password reset run it with
+`RESET_ADMIN_PASSWORD=true`.
 
 ### Environment variables
 
 The API reads the repo-root `.env`. Next.js does not: put the web variables in `apps/web/.env.local`
-(or set them in your host's dashboard).
+(or set them in your host's dashboard). Production values live in `.env.production`
+(template: `deploy/env.production.example`).
 
 | Variable | App | Notes |
 |---|---|---|
 | `DATABASE_URL` | api | PostgreSQL connection string |
-| `JWT_SECRET` | api | 16+ characters. `openssl rand -base64 48` |
-| `WEB_ORIGIN` | api | Public origin of the website. Used for CORS and the admin origin check |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | api | Used by `db:seed` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | api | Leave `SMTP_HOST` empty to log emails to the console (`[mail:dev]`) |
+| `JWT_SECRET` | api | 32+ random characters. In production the API refuses to start with a short or placeholder value |
+| `WEB_ORIGIN` | api | Public origin of the website. Must be `https://` in production. Used for CORS and the admin origin check |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | api | Used by `db:seed` to create the first admin |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | api | Leave `SMTP_HOST` empty to log emails instead of sending them |
 | `MAIL_FROM`, `MAIL_TO` | api | Sender and lead-notification recipient |
 | `UPLOAD_DIR` | api | Local-disk uploads (default `uploads`) |
-| `API_URL` | web | Where the Next.js server reaches the API |
-| `NEXT_PUBLIC_SITE_URL` | web | Public site URL, used for canonicals, sitemap and JSON-LD |
-| `NEXT_PUBLIC_GA_ID` | web | Optional GA4 ID. See the cookie banner note below |
+| `WEB_INTERNAL_URL`, `REVALIDATE_SECRET` | api, web | Lets the API refresh the website after an admin edit. The secret must be identical in both |
+| `TRUST_PROXY_HOPS` | api | Reverse proxies in front of the API (default 1). Affects client IPs and rate limits |
+| `LOG_LEVEL` | api | `info` by default |
+| `LOGIN_ATTEMPTS_PER_15_MIN` | api | Default 10 per IP. Only raise for automated tests |
+| `API_URL` | web | Where the Next.js server reaches the API. **Also needed when building**: Next.js fixes its `/api` rewrites at build time |
+| `NEXT_PUBLIC_SITE_URL` | web | Public site URL, used for canonicals, sitemap and JSON-LD. Fixed at build time |
+| `NEXT_PUBLIC_GA_ID` | web | Optional GA4 ID. Fixed at build time. Setting it turns the cookie banner on |
+| `API_REVALIDATE_SECONDS` | web | How long pages are cached (default 300) |
 
 ## Scripts
 
@@ -64,8 +73,10 @@ The API reads the repo-root `.env`. Next.js does not: put the web variables in `
 |---|---|
 | `npm run dev:api` / `npm run dev:web` | Dev servers |
 | `npm run typecheck` | Shared, API and web type checks |
-| `npm test` | API unit tests (vitest) |
+| `npm test` | API unit and integration tests (vitest, needs the test database below) |
+| `npm run test:e2e` | Browser tests against the production build (see Testing) |
 | `npm run build` | Builds shared, then API, then web |
+| `npm run start:api` / `npm run start:web` | Production servers from the build |
 | `npm run db:migrate` | `prisma migrate dev` (local development) |
 | `npm run db:deploy` | `prisma migrate deploy` (production) |
 | `npm run db:seed` | Seeds admin user and starting data |
@@ -73,46 +84,67 @@ The API reads the repo-root `.env`. Next.js does not: put the web variables in `
 ## How it fits together
 
 ```
-Browser ──> Next.js (apps/web) ──/api/*, /uploads/*──> Express (apps/api) ──> PostgreSQL
+Browser ──> Caddy ──/api/*──────────> Express API ──> PostgreSQL
+              ├─────/uploads/*─────> uploaded files (volume)
+              └─────everything else > Next.js ──server-side data──> Express API
 ```
 
-Next.js rewrites `/api/*` and `/uploads/*` to the API, so the admin cookie (`siam_admin`, httpOnly,
-7 days) is first-party on the site's own domain. Admin writes also pass an origin check. The public
-lead endpoint has a honeypot field and is rate limited (6 valid submissions per hour per IP, failed
-validations do not count). Login is limited to 10 attempts per 15 minutes.
+- In development there is no Caddy: Next.js rewrites `/api/*` and `/uploads/*` to the API, so the admin cookie
+  (`siam_admin`, httpOnly, 7 days) is first-party on the site's own domain.
+- Admin sessions are checked against the database on every request. Deleting the account or changing the
+  password ends other sessions. Admin writes also pass an origin check.
+- The public lead endpoint has a honeypot field and is rate limited (6 valid submissions per hour per IP;
+  failed validations do not count). Sign-in is limited per IP (10 per 15 minutes) and per account (20 failures per hour).
+- Uploads are checked by their actual file contents (JPG, PNG, WebP, AVIF only), not the type the browser claims.
+- Pages are cached for 5 minutes and refreshed immediately after an admin edit. If the API is down, cached
+  pages keep being served instead of falling back to placeholder content or turning into 404s.
+- Services are written in code (`packages/shared/src/content.ts`) on purpose: they are the highest-value SEO
+  pages and changes should be reviewed. Case studies, posts, testimonials, FAQs and settings are edited in `/admin`.
 
-Services are written in code (`packages/shared/src/content.ts`) on purpose, since they are the
-highest-value SEO pages and changes should go through review. Case studies, posts, testimonials,
-FAQs and settings are edited in `/admin`.
+## Testing
+
+Three layers, all run in CI (`.github/workflows/ci.yml`):
+
+1. **Unit and API integration tests** (`apps/api/src/tests`, vitest). These use a real PostgreSQL database
+   that they empty, so they refuse to run unless its name ends in `_test`:
+   ```bash
+   createdb siamsamin_test   # then apply the migration to it
+   npm test                  # uses postgresql://siam:siam@127.0.0.1:5432/siamsamin_test, or TEST_DATABASE_URL
+   ```
+2. **End-to-end browser tests** (`e2e/`, Playwright) against the production build: every page, the forms,
+   the admin, security headers, cache refresh after edits, accessibility (axe, WCAG 2.1 AA) and the cookie banner.
+   ```bash
+   API_URL=http://127.0.0.1:4100 NEXT_PUBLIC_GA_ID=G-E2ETEST01 NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3100 npm run build
+   # an empty database with the migration applied and `npm run db:seed` run (see playwright.config.ts for defaults)
+   E2E_EXPECT_ANALYTICS=1 npm run test:e2e
+   ```
+3. **CI-only checks:** the migration is applied to an empty database and compared with `schema.prisma`
+   (fails on drift), the dependency audit, and a build of the Docker images that starts the stack and
+   checks it is healthy and seeded.
 
 ## Deploying
 
-Run PostgreSQL, the API and the web app as three processes (or two, with a managed database).
+See **[docs/deployment.md](docs/deployment.md)**: first deploy, updates, rollback, backups and restore,
+monitoring, email, secrets and troubleshooting. In short:
 
-1. `npm ci && npm run build`
-2. `npm run db:deploy` against the production database, then `npm run db:seed` once
-3. Start the API: `npm run start -w @siam/api`
-4. Start the site: `npm run start -w @siam/web` with `API_URL` pointing at the API
-5. Put both behind HTTPS on one domain. Only the web app needs to be public.
-   The API must see `WEB_ORIGIN` set to the public site URL, and `NODE_ENV=production` so the admin cookie is `secure`.
-6. Persist `UPLOAD_DIR` (a volume) or move `apps/api/src/services/upload.ts` to object storage.
-
-Moving from WordPress: `docs/redirects.csv` lists the old URLs. Most paths are unchanged. Re-create the
-existing blog article in `/admin/posts` with its original slug, then run through `docs/seo-checklist.md`.
+```bash
+cp deploy/env.production.example .env.production   # fill in every value
+./deploy/deploy.sh
+```
 
 ## Before launch
 
 - Confirm the unverified numbers and details in `docs/content-guide.md` (hero stats, case-study results, city, years of experience).
 - Add a real portrait at `apps/web/public/images/siam-samin.jpg`. Until then a monogram is shown.
-- The privacy, cookie and terms pages are plain-language templates. They have no governing-law or jurisdiction clause, so have them read by someone qualified before launch.
-- There is no cookie-consent banner yet. Add one before setting `NEXT_PUBLIC_GA_ID`.
-- The first migration (`apps/api/prisma/migrations/0001_init`) was written by hand in Prisma's format.
-  On a normal machine run `npm run db:migrate` and check that Prisma reports no drift.
+- Have the privacy, cookie and terms pages read by someone qualified. They are plain-language templates with no governing-law clause.
+- Re-create the existing blog article in `/admin/posts` with its original slug, then work through `docs/seo-checklist.md`.
 - Testimonials and the latest-posts section stay hidden until real published entries exist.
+- Set up an external uptime monitor and a daily off-server copy of `./deploy/backup.sh` output (see docs/deployment.md).
 
 ## Docs
 
-- `docs/content-guide.md`: claims policy, items to confirm, voice
+- `docs/deployment.md`: deploy, operate, back up, restore
+- `docs/content-guide.md`: claims policy, items to confirm, known gaps
 - `docs/seo-checklist.md`: launch and migration checklist
 - `docs/design-system.md`: colors, type and layout rules
 - `docs/redirects.csv`: old WordPress URL to new URL map

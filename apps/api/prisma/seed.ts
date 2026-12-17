@@ -17,13 +17,21 @@ async function main() {
   const email = process.env.ADMIN_EMAIL;
   const password = process.env.ADMIN_PASSWORD;
   if (email && password) {
+    if (password.length < 12 || password.length > 72) {
+      throw new Error("ADMIN_PASSWORD must be between 12 and 72 characters");
+    }
     const passwordHash = await bcrypt.hash(password, 12);
-    await prisma.adminUser.upsert({
-      where: { email },
-      update: { passwordHash },
-      create: { email, passwordHash },
-    });
-    console.log(`Admin user ready: ${email}`);
+    const existing = await prisma.adminUser.findUnique({ where: { email } });
+    if (!existing) {
+      await prisma.adminUser.create({ data: { email, passwordHash } });
+      console.log(`Admin user created: ${email}`);
+    } else if (process.env.RESET_ADMIN_PASSWORD === "true") {
+      await prisma.adminUser.update({ where: { email }, data: { passwordHash } });
+      console.log(`Admin password reset: ${email}`);
+    } else {
+      // Never overwrite a password that was changed in /admin
+      console.log(`Admin user already exists: ${email} (set RESET_ADMIN_PASSWORD=true to reset the password)`);
+    }
   } else {
     console.warn("ADMIN_EMAIL / ADMIN_PASSWORD not set: no admin user created.");
   }
@@ -37,12 +45,12 @@ async function main() {
     });
   }
 
-  // Case studies (from the current site, still to be verified by Siam)
-  for (const cs of caseStudies) {
-    await prisma.caseStudy.upsert({
-      where: { slug: cs.slug },
-      update: {},
-      create: {
+  // Case studies (from the current site, still to be verified by Siam).
+  // Only seeded into an empty table, so one that was deleted in /admin never comes back.
+  const caseStudyCount = await prisma.caseStudy.count();
+  for (const cs of caseStudyCount === 0 ? caseStudies : []) {
+    await prisma.caseStudy.create({
+      data: {
         slug: cs.slug,
         title: cs.title,
         industry: cs.industry,

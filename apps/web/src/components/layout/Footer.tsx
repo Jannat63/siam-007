@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { services, type SiteSettings } from "@siam/shared";
+import { CookieSettingsButton } from "@/components/seo/CookieConsent";
 import { whatsappUrl } from "@/lib/site";
 
 const linkCls = "underline-offset-4 hover:underline";
@@ -17,16 +18,20 @@ export function Footer({ settings }: { settings: SiteSettings }) {
               businesses get found on Google and named in answers from ChatGPT, Gemini and other AI tools.
             </p>
             <ul className="mt-6 flex gap-5 text-sm">
-              <li>
-                <a href={settings.linkedin} target="_blank" rel="noopener noreferrer me" className={linkCls}>
-                  LinkedIn
-                </a>
-              </li>
-              <li>
-                <a href={settings.facebook} target="_blank" rel="noopener noreferrer me" className={linkCls}>
-                  Facebook
-                </a>
-              </li>
+              {settings.linkedin ? (
+                <li>
+                  <a href={settings.linkedin} target="_blank" rel="noopener noreferrer me" className={linkCls}>
+                    LinkedIn
+                  </a>
+                </li>
+              ) : null}
+              {settings.facebook ? (
+                <li>
+                  <a href={settings.facebook} target="_blank" rel="noopener noreferrer me" className={linkCls}>
+                    Facebook
+                  </a>
+                </li>
+              ) : null}
               <li>
                 <a href={whatsappUrl(settings)} target="_blank" rel="noopener noreferrer" className={linkCls}>
                   WhatsApp
@@ -109,6 +114,9 @@ export function Footer({ settings }: { settings: SiteSettings }) {
               <Link href="/terms/" className={linkCls}>
                 Terms
               </Link>
+            </li>
+            <li>
+              <CookieSettingsButton className={linkCls} />
             </li>
           </ul>
         </div>

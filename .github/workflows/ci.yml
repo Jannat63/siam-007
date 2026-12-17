@@ -5,21 +5,180 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22
+
 jobs:
-  check:
+  # Types, unit and API integration tests, database migration check, production build
+  checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: siam
+          POSTGRES_PASSWORD: siam
+          POSTGRES_DB: siamsamin_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U siam -d siamsamin_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgresql://siam:siam@localhost:5432/siamsamin
-      JWT_SECRET: ci-only-secret-not-used-in-production
-      WEB_ORIGIN: http://localhost:3000
-      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      DATABASE_URL: postgresql://siam:siam@127.0.0.1:5432/siamsamin_test
+      TEST_DATABASE_URL: postgresql://siam:siam@127.0.0.1:5432/siamsamin_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
+      - run: npm run build:shared
+      - run: npx prisma generate --schema apps/api/prisma/schema.prisma
       - run: npm run typecheck
+
+      # The first migration was written by hand. These two steps prove it matches schema.prisma:
+      # apply every migration to an empty database, then fail if Prisma still sees a difference.
+      - name: Apply migrations to an empty database
+        run: npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
+      - name: Migrations match schema.prisma (no drift)
+        run: >-
+          npx prisma migrate diff
+          --from-url "$DATABASE_URL"
+          --to-schema-datamodel apps/api/prisma/schema.prisma
+          --exit-code
+
       - run: npm test
       - run: npm run build
+        env:
+          API_URL: http://127.0.0.1:4000
+
+  # Known vulnerabilities in dependencies that ship to production
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # GHSA-ggr8-5vv4-36mx (deepmerge-ts) and GHSA-7589-6fvf-x4pw (effect) are inside the Prisma command-line
+      # tool, pinned by Prisma 6. They run only on an operator's machine or in the one-off migrate job, never
+      # in the API or website process, and the runtime Docker images do not contain them.
+      # Remove this allowlist when upgrading to Prisma 7.
+      - run: >-
+          npx --yes audit-ci@^7 --high
+          --allowlist GHSA-ggr8-5vv4-36mx GHSA-7589-6fvf-x4pw
+
+  # Real browser tests of the production build: pages, forms, admin, accessibility, cookie banner
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: siam
+          POSTGRES_PASSWORD: siam
+          POSTGRES_DB: siamsamin_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U siam -d siamsamin_e2e"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CI: "true"
+      DATABASE_URL: postgresql://siam:siam@127.0.0.1:5432/siamsamin_e2e
+      E2E_DATABASE_URL: postgresql://siam:siam@127.0.0.1:5432/siamsamin_e2e
+      E2E_ADMIN_EMAIL: e2e-admin@example.test
+      E2E_ADMIN_PASSWORD: e2e-admin-password-123
+      E2E_EXPECT_ANALYTICS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build:shared
+      - run: npx prisma generate --schema apps/api/prisma/schema.prisma
+      - name: Build the API and the website
+        run: npm run build
+        env:
+          # The API address is fixed into the website build, so it must match the test API's port
+          API_URL: http://127.0.0.1:4100
+          NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3100
+          NEXT_PUBLIC_GA_ID: G-E2ETEST01
+      - name: Prepare the database
+        run: |
+          npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
+          npm run db:seed
+        env:
+          ADMIN_EMAIL: e2e-admin@example.test
+          ADMIN_PASSWORD: e2e-admin-password-123
+          JWT_SECRET: e2e-jwt-secret-e2e-jwt-secret-1234
+          WEB_ORIGIN: http://127.0.0.1:3100
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  # Builds the production images and starts the stack the way a server would
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write a throwaway environment file
+        run: |
+          cat > .env.production <<'ENV'
+          SITE_DOMAIN=example.test
+          POSTGRES_USER=siam
+          POSTGRES_PASSWORD=ci0123456789abcdef0123456789abcdef
+          POSTGRES_DB=siamsamin
+          JWT_SECRET=ci-jwt-secret-ci-jwt-secret-ci-jwt-secret-0123
+          REVALIDATE_SECRET=ci-revalidate-secret-0123456789
+          ADMIN_EMAIL=ci-admin@example.test
+          ADMIN_PASSWORD=ci-admin-password-0123
+          ENV
+      - name: Compose file is valid
+        run: docker compose --env-file .env.production -f docker-compose.prod.yml config --quiet
+      - name: Build images
+        run: docker compose --env-file .env.production -f docker-compose.prod.yml build
+      - name: Start database, migrations, API and website
+        run: docker compose --env-file .env.production -f docker-compose.prod.yml up -d db migrate api web
+      - name: Wait until the API and the website report healthy
+        run: |
+          for service in api web; do
+            for i in $(seq 1 60); do
+              id=$(docker compose --env-file .env.production -f docker-compose.prod.yml ps -q $service)
+              status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id")
+              [ "$status" = "healthy" ] && break
+              [ "$i" = 60 ] && { echo "$service never became healthy"; docker compose --env-file .env.production -f docker-compose.prod.yml logs --tail 80; exit 1; }
+              sleep 3
+            done
+            echo "$service healthy"
+          done
+      - name: Migrations ran, data was seeded, and the website can reach the API
+        run: |
+          docker compose --env-file .env.production -f docker-compose.prod.yml exec -T web node -e "
+            fetch('http://api:4000/api/case-studies').then(r => r.json()).then(rows => {
+              if (!Array.isArray(rows) || rows.length === 0) { console.error('no case studies'); process.exit(1); }
+              return fetch('http://127.0.0.1:3000/case-study/').then(r => { if (!r.ok) process.exit(1); console.log('ok', rows.length); });
+            }).catch(e => { console.error(e); process.exit(1); });"
+      - name: Show logs if something failed
+        if: failure()
+        run: docker compose --env-file .env.production -f docker-compose.prod.yml logs --tail 120

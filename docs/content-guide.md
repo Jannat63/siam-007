@@ -44,7 +44,8 @@ checked before launch, especially if the site starts collecting more than contac
 
 ## Known gaps
 
-- No cookie-consent banner yet. Add one before setting `NEXT_PUBLIC_GA_ID`.
-- The first migration was written by hand. Run `npm run db:migrate` on a normal machine and confirm Prisma reports no drift.
-- Services are edited in code, not in /admin.
+- Services are edited in code, not in /admin. This is deliberate (they are the main SEO pages), but it means a developer is needed to change them.
 - The portrait is a monogram until `apps/web/public/images/siam-samin.jpg` exists.
+- Uploaded images live on the server's disk. Fine for one server; move to object storage before running several.
+- Browser-side errors are not reported anywhere. Add an error tracker (for example Sentry) if you want alerts.
+- The cookie banner and the cookie policy text assume Google Analytics is the only non-essential cookie. Update both if you add other tools (ads, heatmaps, chat widgets).

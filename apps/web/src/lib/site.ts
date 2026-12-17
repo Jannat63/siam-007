@@ -11,18 +11,42 @@ import {
 
 const API_URL = process.env.API_URL ?? "http://localhost:4000";
 
+/** Cache lifetime for API data. Admin edits also trigger an immediate refresh (see /revalidate). */
+export const REVALIDATE_SECONDS = Number(process.env.API_REVALIDATE_SECONDS) || 300;
+
+/** Raised when the API cannot be reached or answers with a server error. */
+export class ApiUnavailableError extends Error {}
+
 /**
- * Reads from the API. Returns `null` when the API cannot be reached or errors,
- * so each caller can decide on a fallback (the site still builds and renders without a database).
+ * While building (or in local development) there may be no API running, so pages fall back to the
+ * content shipped with the code. At runtime that fallback would be wrong: an outage would get
+ * cached as if it were the real site. There the error is thrown instead, so Next.js keeps serving
+ * the last good page and only shows an error page for pages it has never rendered.
+ */
+const allowFallback =
+  process.env.NEXT_PHASE === "phase-production-build" || process.env.NODE_ENV !== "production";
+
+/**
+ * Reads from the API. Returns `null` only when the item does not exist (404), or when the API is
+ * unreachable and fallbacks are allowed. Throws ApiUnavailableError otherwise.
  */
 async function fetchApi<T>(path: string): Promise<T | null> {
+  let res: Response;
   try {
-    const res = await fetch(`${API_URL}/api${path}`, { next: { revalidate: 300 } });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
+    res = await fetch(`${API_URL}/api${path}`, {
+      next: { revalidate: REVALIDATE_SECONDS, tags: ["api"] },
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch (cause) {
+    if (allowFallback) return null;
+    throw new ApiUnavailableError(`API unreachable for ${path}`, { cause });
   }
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    if (allowFallback) return null;
+    throw new ApiUnavailableError(`API answered ${res.status} for ${path}`);
+  }
+  return (await res.json()) as T;
 }
 
 export async function getSettings(): Promise<SiteSettings> {

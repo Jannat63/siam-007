@@ -1,13 +1,30 @@
 import { Router } from "express";
+import { z } from "zod";
 import { leadInput } from "@siam/shared";
+import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { leadLimiter } from "../../middleware/rateLimit";
 import { sendLeadEmails } from "../../services/email";
 
 export const publicRouter = Router();
 
+// Liveness: the process is up
 publicRouter.get("/health", (_req, res) => {
   res.json({ ok: true });
+});
+
+// Readiness: the process can reach its database. Load balancers and Docker use this one.
+publicRouter.get("/ready", async (_req, res) => {
+  try {
+    await Promise.race([
+      prisma.$queryRaw`SELECT 1`,
+      new Promise((_, reject) => setTimeout(() => reject(new Error("database timeout")), 3000)),
+    ]);
+    res.json({ ok: true });
+  } catch (err) {
+    logger.error({ err }, "Readiness check failed");
+    res.status(503).json({ ok: false });
+  }
 });
 
 publicRouter.post("/leads", leadLimiter, async (req, res, next) => {
@@ -16,7 +33,7 @@ publicRouter.post("/leads", leadLimiter, async (req, res, next) => {
     if (!parsed.success) {
       res.status(400).json({
         error: "Please check the highlighted fields",
-        fields: parsed.error.flatten().fieldErrors,
+        fields: z.flattenError(parsed.error).fieldErrors,
       });
       return;
     }
@@ -31,7 +48,7 @@ publicRouter.post("/leads", leadLimiter, async (req, res, next) => {
     await prisma.lead.create({ data: lead });
 
     // Email must never block or fail the submission: the lead is already saved
-    sendLeadEmails(parsed.data).catch((err) => console.error("Lead email failed", err));
+    sendLeadEmails(parsed.data).catch((err) => req.log.error({ err, leadSource: lead.source }, "Lead email failed (the lead itself is saved)"));
 
     res.status(201).json({ ok: true });
   } catch (e) {

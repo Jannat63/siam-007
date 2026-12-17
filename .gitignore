@@ -11,3 +11,8 @@ apps/api/uploads/*
 !apps/api/uploads/.gitkeep
 *.tsbuildinfo
 next-env.d.ts
+backups/
+.env.production
+apps/api/uploads-e2e
+playwright-report/
+test-results/

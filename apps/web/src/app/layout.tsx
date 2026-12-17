@@ -2,7 +2,7 @@ import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/source-serif-4";
 import "@/styles/globals.css";
 import type { Metadata, Viewport } from "next";
-import { Analytics } from "@/components/seo/Analytics";
+import { CookieConsent } from "@/components/seo/CookieConsent";
 import { BRAND, SITE_URL } from "@/lib/seo";
 
 const defaultTitle = "SEO Expert in Bangladesh | Siam Samin | AEO & GEO Consultant";
@@ -14,10 +14,12 @@ export const metadata: Metadata = {
   title: { default: defaultTitle, template: `%s | ${BRAND}` },
   description: defaultDescription,
   applicationName: BRAND,
+  alternates: { types: { "application/rss+xml": `${SITE_URL}/feed.xml` } },
   authors: [{ name: BRAND, url: SITE_URL }],
   openGraph: { siteName: BRAND, locale: "en_US", type: "website" },
   twitter: { card: "summary_large_image" },
-  robots: { index: true, follow: true, googleBot: { "max-image-preview": "large", "max-snippet": -1 } },
+  // index and follow are the default. Leaving them out avoids a second robots tag on pages that set noindex (such as the 404 page).
+  robots: { googleBot: { "max-image-preview": "large", "max-snippet": -1 } },
 };
 
 export const viewport: Viewport = {
@@ -31,7 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         {children}
-        <Analytics />
+        <CookieConsent />
       </body>
     </html>
   );
