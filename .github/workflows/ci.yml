@@ -36,7 +36,7 @@ jobs:
       TEST_DATABASE_URL: postgresql://siam:siam@127.0.0.1:5432/siamsamin_test
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -67,7 +67,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
       # GHSA-ggr8-5vv4-36mx (deepmerge-ts) and GHSA-7589-6fvf-x4pw (effect) are inside the Prisma command-line
@@ -102,7 +102,7 @@ jobs:
       E2E_EXPECT_ANALYTICS: "1"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
