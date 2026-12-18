@@ -11,8 +11,13 @@ import {
 
 const API_URL = process.env.API_URL ?? "http://localhost:4000";
 
-/** Cache lifetime for API data. Admin edits also trigger an immediate refresh (see /revalidate). */
-export const REVALIDATE_SECONDS = Number(process.env.API_REVALIDATE_SECONDS) || 300;
+/**
+ * Cache lifetime for API data. In production, admin edits also trigger an immediate refresh
+ * (see /revalidate). In `next dev` the secret is usually not configured, so the default is
+ * short and edits made in the admin show up within a couple of seconds.
+ */
+export const REVALIDATE_SECONDS =
+  Number(process.env.API_REVALIDATE_SECONDS) || (process.env.NODE_ENV === "production" ? 300 : 2);
 
 /** Raised when the API cannot be reached or answers with a server error. */
 export class ApiUnavailableError extends Error {}

@@ -43,6 +43,29 @@ The seed is safe to run again: it never overwrites a password changed in the adm
 empty tables, so something deleted in the admin does not come back. To force a password reset run it with
 `RESET_ADMIN_PASSWORD=true`.
 
+### Try it locally: a guided tour
+
+With both dev servers running (the quick start above), open <http://localhost:3000> and work through this list.
+Nothing here needs email, analytics or a domain.
+
+1. **Home page.** Watch the search-to-AI-answer demo in the hero. Resize the window to check the mobile layout.
+2. **Send an enquiry.** Fill in the form on `/contact/` (a too-short message shows the field errors). Because
+   `SMTP_HOST` is empty, the two emails (to Siam and the auto-reply) are printed in the API terminal as `[mail:dev]`.
+3. **Admin.** Sign in at `/admin/login/`. The new enquiry is under **Leads**: change its status (New, Contacted, Won, Lost).
+4. **Publish something.** Add an entry under **Case studies** or **Articles** and tick *Published*. Open `/case-study/` or
+   `/blog/` in another tab: it appears within a few seconds. Untick *Published* and it disappears again.
+5. **Settings.** Change the WhatsApp number or a hero stat under **Site settings** (the new value shows on the public pages within a few seconds). Invalid values (a LinkedIn link
+   that is not `https://`, a WhatsApp number with a `+`) are rejected with a message.
+6. **Account.** Change the admin password under **Account**. Other signed-in browsers are signed out.
+7. **Machine-readable pages.** Open `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/feed.xml` and view the page
+   source of the home page to see the JSON-LD. `/api/ready/` shows whether the API can reach the database.
+8. **Cookie banner (optional).** Add `NEXT_PUBLIC_GA_ID=G-TEST123456` to `apps/web/.env.local`, restart `npm run dev:web`,
+   and the banner appears. Analytics loads only after you accept.
+9. **Run the automated tests** (see Testing below) if you want to see the same checks run by machine.
+
+The password you set in `.env` is the admin password until you change it in the admin. To start again with an
+empty database run `docker compose down -v`, then `docker compose up -d`, `npm run db:migrate` and `npm run db:seed`.
+
 ### Environment variables
 
 The API reads the repo-root `.env`. Next.js does not: put the web variables in `apps/web/.env.local`
@@ -65,7 +88,7 @@ The API reads the repo-root `.env`. Next.js does not: put the web variables in `
 | `API_URL` | web | Where the Next.js server reaches the API. **Also needed when building**: Next.js fixes its `/api` rewrites at build time |
 | `NEXT_PUBLIC_SITE_URL` | web | Public site URL, used for canonicals, sitemap and JSON-LD. Fixed at build time |
 | `NEXT_PUBLIC_GA_ID` | web | Optional GA4 ID. Fixed at build time. Setting it turns the cookie banner on |
-| `API_REVALIDATE_SECONDS` | web | How long pages are cached (default 300) |
+| `API_REVALIDATE_SECONDS` | web | How long pages are cached (default 300 in production, 2 in development) |
 
 ## Scripts
 
@@ -96,7 +119,7 @@ Browser ──> Caddy ──/api/*──────────> Express API �
 - The public lead endpoint has a honeypot field and is rate limited (6 valid submissions per hour per IP;
   failed validations do not count). Sign-in is limited per IP (10 per 15 minutes) and per account (20 failures per hour).
 - Uploads are checked by their actual file contents (JPG, PNG, WebP, AVIF only), not the type the browser claims.
-- Pages are cached for 5 minutes and refreshed immediately after an admin edit. If the API is down, cached
+- Pages are cached for 5 minutes and refreshed immediately after an admin edit (in development the cache is 2 seconds, so edits show almost at once). If the API is down, cached
   pages keep being served instead of falling back to placeholder content or turning into 404s.
 - Services are written in code (`packages/shared/src/content.ts`) on purpose: they are the highest-value SEO
   pages and changes should be reviewed. Case studies, posts, testimonials, FAQs and settings are edited in `/admin`.
